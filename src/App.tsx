@@ -1041,22 +1041,10 @@ function Step2Proxies({
   const lo = learningOutcomes.find(l => l.id === loId);
   const loText = lo ? t(lo.text) : parts.map(p => t(p.text)).join(' ');
 
-  const getPartTextColor = (part: LOPart, index: number) => {
-    const classTextColor = part.colorClass?.split(' ').find(c => c.startsWith('text-'));
-    if (classTextColor) {
-      if (classTextColor === 'text-yellow-900') return 'text-amber-700';
-      return classTextColor;
-    }
-    const palette = [
-      'text-blue-700',
-      'text-emerald-700',
-      'text-purple-700',
-      'text-amber-800',
-      'text-rose-700',
-      'text-teal-700',
-      'text-indigo-700',
-    ];
-    return palette[index % palette.length];
+  const getPartBgColor = (part: LOPart, index: number) => {
+    const bg = part.colorClass?.split(' ').find(c => c.startsWith('bg-'));
+    if (bg) return bg;
+    return HIGHLIGHT_COLORS[index % HIGHLIGHT_COLORS.length].split(' ')[0];
   };
 
   const renderFullLOWithHighlight = () => {
@@ -1070,7 +1058,7 @@ function Step2Proxies({
       const partText = t(part.text);
       if (!partText) return;
 
-      const textColor = getPartTextColor(part, partIdx);
+      const bgColor = getPartBgColor(part, partIdx);
 
       elements = elements.flatMap((el, index) => {
         if (typeof el !== 'string') return el;
@@ -1089,10 +1077,10 @@ function Step2Proxies({
                   setActivePartId(part.id);
                   if (editingEvidenceId) cancelEdit();
                 }}
-                className={`cursor-pointer transition-colors duration-150 select-none ${textColor} ${
+                className={`inline box-decoration-clone px-2 py-0.5 mx-0.5 rounded-md border text-black cursor-pointer transition-all duration-150 select-none ${bgColor} ${
                   isSelected
-                    ? 'font-black underline decoration-current decoration-2 underline-offset-2'
-                    : 'font-bold opacity-80 hover:opacity-100 hover:underline decoration-1 underline-offset-2'
+                    ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)] shadow-sm font-semibold'
+                    : 'border-black/20 hover:border-black/40 hover:ring-2 hover:ring-[var(--color-accent)]/50 hover:brightness-95 hover:shadow-xs font-normal'
                 }`}
                 title={isSelected ? `${t("Geselecteerd onderdeel")} ${partIdx + 1}` : `${t("Klik om te selecteren")}`}
               >
@@ -1220,7 +1208,7 @@ function Step2Proxies({
             {activePart ? (
               <div className="p-6 flex flex-col justify-between min-h-[420px]">
                 <div>
-                  <div className="mb-4 p-3 rounded-lg bg-black/[0.02] border border-black/10 text-sm leading-relaxed text-gray-800">
+                  <div className="mb-4 p-3.5 rounded-lg bg-black/[0.02] border border-black/10 text-sm leading-loose text-gray-800">
                     <span className="font-extrabold text-[var(--color-accent)] mr-2 select-none">
                       {loId}
                     </span>
