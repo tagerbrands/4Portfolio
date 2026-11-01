@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Target, FileText, Award, ArrowRight, ArrowLeft, CheckCircle, AlertTriangle, RefreshCw, User, Plus, Trash2, Info, ChevronLeft, ChevronRight, LayoutDashboard, X, ExternalLink, PieChart, Users, CheckCircle2, ChevronDown, ChevronUp, RotateCcw, Triangle, Search, Pencil, Edit2, Layers, Globe, FileUp, FileDown } from 'lucide-react';
+import { BookOpen, Target, FileText, Award, ArrowRight, ArrowLeft, CheckCircle, AlertTriangle, RefreshCw, User, Plus, Trash2, Info, ChevronLeft, ChevronRight, LayoutDashboard, X, ExternalLink, PieChart, Users, CheckCircle2, ChevronDown, ChevronUp, RotateCcw, Triangle, Search, Pencil, Edit2, Layers, Globe, FileUp, FileDown, Copy } from 'lucide-react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from 'recharts';
 import html2pdf from 'html2pdf.js';
 import * as XLSX from 'xlsx';
@@ -1518,12 +1518,30 @@ function Step2Proxies({
   );
 }
 
+const STAKEHOLDER_PALETTE = [
+  { name: 'emerald', bg: 'bg-emerald-100', text: 'text-emerald-900', border: 'border-emerald-300', dot: 'bg-emerald-600', hexBg: '#d1fae5', hexText: '#064e3b', hexBorder: '#6ee7b7' },
+  { name: 'blue', bg: 'bg-blue-100', text: 'text-blue-900', border: 'border-blue-300', dot: 'bg-blue-600', hexBg: '#dbeafe', hexText: '#1e3a8a', hexBorder: '#93c5fd' },
+  { name: 'purple', bg: 'bg-purple-100', text: 'text-purple-900', border: 'border-purple-300', dot: 'bg-purple-600', hexBg: '#f3e8ff', hexText: '#581c87', hexBorder: '#d8b4fe' },
+  { name: 'amber', bg: 'bg-amber-100', text: 'text-amber-900', border: 'border-amber-300', dot: 'bg-amber-600', hexBg: '#fef3c7', hexText: '#78350f', hexBorder: '#fcd34d' },
+  { name: 'rose', bg: 'bg-rose-100', text: 'text-rose-900', border: 'border-rose-300', dot: 'bg-rose-600', hexBg: '#ffe4e6', hexText: '#881337', hexBorder: '#fda4af' },
+  { name: 'cyan', bg: 'bg-cyan-100', text: 'text-cyan-900', border: 'border-cyan-300', dot: 'bg-cyan-600', hexBg: '#cffafe', hexText: '#164e63', hexBorder: '#67e8f9' },
+  { name: 'orange', bg: 'bg-orange-100', text: 'text-orange-900', border: 'border-orange-300', dot: 'bg-orange-600', hexBg: '#ffedd5', hexText: '#7c2d12', hexBorder: '#fdba74' },
+  { name: 'indigo', bg: 'bg-indigo-100', text: 'text-indigo-900', border: 'border-indigo-300', dot: 'bg-indigo-600', hexBg: '#e0e7ff', hexText: '#312e81', hexBorder: '#a5b4fc' },
+  { name: 'teal', bg: 'bg-teal-100', text: 'text-teal-900', border: 'border-teal-300', dot: 'bg-teal-600', hexBg: '#ccfbf1', hexText: '#134e4a', hexBorder: '#5eead4' },
+  { name: 'fuchsia', bg: 'bg-fuchsia-100', text: 'text-fuchsia-900', border: 'border-fuchsia-300', dot: 'bg-fuchsia-600', hexBg: '#fae8ff', hexText: '#701a75', hexBorder: '#f0abfc' },
+  { name: 'lime', bg: 'bg-lime-100', text: 'text-lime-900', border: 'border-lime-300', dot: 'bg-lime-600', hexBg: '#ecfccb', hexText: '#365314', hexBorder: '#bef264' },
+  { name: 'sky', bg: 'bg-sky-100', text: 'text-sky-900', border: 'border-sky-300', dot: 'bg-sky-600', hexBg: '#e0f2fe', hexText: '#0c4a6e', hexBorder: '#7dd3fc' },
+];
+
 function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO, onRestart }: { key?: string, portfolio: Record<string, LOPart[]>, learningOutcomes: {id: string, text: string}[], evlName: string, onBack: () => void, onEditLO: (id: string, partId?: string) => void, onRestart: () => void }) {
   const { t } = useTranslation();
   const [expandedLOs, setExpandedLOs] = useState<string[]>([]);
   const [showCoverageModal, setShowCoverageModal] = useState(false);
   const [showStakeholdersModal, setShowStakeholdersModal] = useState(false);
   const [selectedProxyInfoType, setSelectedProxyInfoType] = useState<string | null>(null);
+  const [isReadersGuideExpanded, setIsReadersGuideExpanded] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+  const [radarImageUrl, setRadarImageUrl] = useState<string>('');
   
   const activeLOs = learningOutcomes.filter(lo => portfolio[lo.id] && portfolio[lo.id].length > 0);
   
@@ -1620,6 +1638,338 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
     const parts = portfolio[lo.id];
     return parts.some(p => p.evidence.length === 0);
   });
+
+  const getStakeholderColor = (name: string) => {
+    const idx = uniqueStakeholdersList.indexOf(name);
+    if (idx !== -1) {
+      return STAKEHOLDER_PALETTE[idx % STAKEHOLDER_PALETTE.length];
+    }
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const positiveIdx = Math.abs(hash) % STAKEHOLDER_PALETTE.length;
+    return STAKEHOLDER_PALETTE[positiveIdx];
+  };
+
+  const table1Rows = useMemo(() => {
+    return activeLOs.map(lo => {
+      const parts = portfolio[lo.id] || [];
+      const items: { name: string; type: PType; stakeholders: string[] }[] = [];
+      parts.forEach(p => {
+        (p.evidence || []).forEach(e => {
+          const shs = e.stakeholders ? e.stakeholders.split(',').map(s => s.trim()).filter(Boolean) : [];
+          items.push({
+            name: e.name,
+            type: e.type,
+            stakeholders: shs
+          });
+        });
+      });
+      return {
+        loId: lo.id,
+        items
+      };
+    });
+  }, [activeLOs, portfolio]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const canvas = document.createElement('canvas');
+    const size = 520;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = 160;
+    const maxVal = Math.max(...Object.values(proxyCounts), 5);
+    const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+
+    // Grid levels (25%, 50%, 75%, 100%)
+    for (let level = 1; level <= 4; level++) {
+      const lr = (r * level) / 4;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = angles[i];
+        const x = cx + lr * Math.cos(a);
+        const y = cy + lr * Math.sin(a);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const tickVal = Math.round((maxVal * level) / 4);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${tickVal}`, cx + 5, cy - lr);
+    }
+
+    // Axes
+    for (let i = 0; i < 4; i++) {
+      const a = angles[i];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Polygon
+    const values = [
+      proxyCounts.product,
+      proxyCounts.process,
+      proxyCounts.performance,
+      proxyCounts.practice,
+    ];
+
+    ctx.beginPath();
+    values.forEach((val, i) => {
+      const ratio = Math.min(val / maxVal, 1);
+      const vr = Math.max(ratio * r, 6);
+      const a = angles[i];
+      const x = cx + vr * Math.cos(a);
+      const y = cy + vr * Math.sin(a);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(98, 49, 101, 0.35)'; // var(--color-accent) #623165
+    ctx.fill();
+    ctx.strokeStyle = '#623165';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Vertices dots
+    values.forEach((val, i) => {
+      const ratio = Math.min(val / maxVal, 1);
+      const vr = Math.max(ratio * r, 6);
+      const a = angles[i];
+      const x = cx + vr * Math.cos(a);
+      const y = cy + vr * Math.sin(a);
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#623165';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // Labels
+    ctx.font = 'bold 15px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillStyle = '#1e293b';
+
+    // Product (Top)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`Product (${proxyCounts.product})`, cx, cy - r - 12);
+
+    // Process (Right)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`Process (${proxyCounts.process})`, cx + r + 14, cy);
+
+    // Performance (Bottom)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Performance (${proxyCounts.performance})`, cx, cy + r + 12);
+
+    // Practice (Left)
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`Practice (${proxyCounts.practice})`, cx - r - 14, cy);
+
+    setRadarImageUrl(canvas.toDataURL('image/png'));
+  }, [proxyCounts]);
+
+  const handleCopyReadersGuide = async () => {
+    const totalEvidenceCount = allEvidence.length;
+
+    // 1. Build Table 1 HTML
+    const table1HtmlRows = table1Rows.map(rowGroup => {
+      if (rowGroup.items.length === 0) {
+        return `<tr>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: bold; color: #623165; background-color: #f8fafc;">${rowGroup.loId}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; color: #94a3b8; font-style: italic;">${t("Geen bewijsmateriaal gekoppeld")}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; color: #94a3b8;">-</td>
+        </tr>`;
+      }
+      return rowGroup.items.map((item, idx) => {
+        const shHtml = item.stakeholders.length > 0 
+          ? item.stakeholders.map(sh => {
+              const col = getStakeholderColor(sh);
+              return `<span style="display: inline-block; background-color: ${col.hexBg}; color: ${col.hexText}; border: 1px solid ${col.hexBorder}; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: bold; margin-right: 4px; margin-bottom: 4px;">${t(sh)}</span>`;
+            }).join('')
+          : `<span style="color: #94a3b8; font-style: italic;">${t("Geen")}</span>`;
+
+        const pt = THE_4_PS.find(p => p.id === item.type);
+        const ptTag = pt ? ` <span style="font-size: 10px; color: #64748b; font-weight: bold;">(${pt.label})</span>` : '';
+
+        if (idx === 0) {
+          return `<tr>
+            <td rowspan="${rowGroup.items.length}" style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: bold; color: #623165; vertical-align: top; background-color: #f8fafc;">${rowGroup.loId}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}${ptTag}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 8px 12px;">${shHtml}</td>
+          </tr>`;
+        }
+        return `<tr>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}${ptTag}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px;">${shHtml}</td>
+        </tr>`;
+      }).join('');
+    }).join('');
+
+    // 2. Build Table 2 HTML
+    const table2HtmlRows = THE_4_PS.map(pt => {
+      const count = allEvidence.filter(e => e.type === pt.id).length;
+      const percent = totalEvidenceCount > 0 ? Math.round((count / totalEvidenceCount) * 100) : 0;
+      return `<tr>
+        <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: bold;">${pt.label}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right;">${count}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right; font-weight: bold; color: #623165;">${percent}%</td>
+      </tr>`;
+    }).join('');
+
+    // 3. Build Stakeholders HTML
+    const stakeholdersHtml = uniqueStakeholdersList.length > 0
+      ? uniqueStakeholdersList.map(sh => {
+          const col = getStakeholderColor(sh);
+          return `<span style="display: inline-block; background-color: ${col.hexBg}; color: ${col.hexText}; border: 1px solid ${col.hexBorder}; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: bold; margin-right: 6px; margin-bottom: 6px;">${t(sh)}</span>`;
+        }).join('')
+      : `<span style="color: #94a3b8; font-style: italic;">${t("Geen stakeholders gekoppeld.")}</span>`;
+
+    // 4. Complete HTML
+    const html = `
+      <div style="font-family: Arial, -apple-system, sans-serif; color: #1e293b; max-width: 800px; padding: 16px; background-color: #ffffff;">
+        <h2 style="color: #623165; margin-bottom: 6px; font-size: 20px;">${t("Leeswijzer", "Readers guide")} — ${evlName || t("Portfolio")}</h2>
+        
+        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">1. ${t("Overzicht van alle stakeholders")}</h3>
+        <div style="margin-bottom: 24px;">
+          ${stakeholdersHtml}
+        </div>
+
+        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">2. ${t("Koppeling Leeruitkomsten, Bewijs & Stakeholders")}</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px;">
+          <thead>
+            <tr style="background-color: #f1f5f9; text-align: left;">
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 15%;">${t("LUK")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 45%;">${t("Bewijsmaterialen")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 40%;">${t("Stakeholders")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${table1HtmlRows}
+          </tbody>
+        </table>
+
+        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">3. ${t("Percentage per Proxy in Portfolio")}</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px;">
+          <thead>
+            <tr style="background-color: #f1f5f9; text-align: left;">
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px;">${t("Proxy")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right; width: 25%;">${t("Aantal bewijsstukken")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right; width: 25%;">${t("Percentage")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${table2HtmlRows}
+            <tr style="background-color: #f8fafc; font-weight: bold;">
+              <td style="border: 1px solid #cbd5e1; padding: 8px 12px;">${t("Totaal")}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right;">${totalEvidenceCount}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 8px 12px; text-align: right; color: #623165;">100%</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">4. ${t("Spinnenweb (4P Verdeling)")}</h3>
+        <div style="text-align: center; margin-top: 12px; margin-bottom: 16px;">
+          ${radarImageUrl ? `<img src="${radarImageUrl}" width="380" style="display: block; margin: 0 auto; max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 8px;" alt="4P Spinnenweb" />` : ''}
+        </div>
+      </div>
+    `;
+
+    // 5. Plain text
+    let plain = `${t("Leeswijzer", "Readers guide").toUpperCase()} — ${evlName || t("Portfolio")}\n`;
+    plain += `${'='.repeat(45)}\n\n`;
+
+    plain += `1. ${t("OVERZICHT STAKEHOLDERS", "OVERVIEW OF STAKEHOLDERS")}\n`;
+    if (uniqueStakeholdersList.length === 0) {
+      plain += `(${t("Geen stakeholders gekoppeld.")})\n\n`;
+    } else {
+      plain += uniqueStakeholdersList.map(sh => `• ${t(sh)}`).join('\n') + '\n\n';
+    }
+
+    plain += `2. ${t("LEERUITKOMSTEN, BEWIJSMATERIALEN & STAKEHOLDERS", "LEARNING OUTCOMES, EVIDENCE & STAKEHOLDERS")}\n`;
+    table1Rows.forEach(rowGroup => {
+      if (rowGroup.items.length === 0) {
+        plain += `[LUK ${rowGroup.loId}] ${t("Geen bewijsmateriaal gekoppeld")}\n`;
+      } else {
+        rowGroup.items.forEach(item => {
+          const pt = THE_4_PS.find(p => p.id === item.type);
+          const shs = item.stakeholders.length > 0 ? item.stakeholders.join(', ') : t("Geen");
+          plain += `[LUK ${rowGroup.loId}] ${t(item.name)} (${pt?.label || item.type}) | Stakeholders: ${shs}\n`;
+        });
+      }
+    });
+    plain += '\n';
+
+    plain += `3. ${t("PERCENTAGE PER PROXY IN PORTFOLIO", "PERCENTAGE PER PROXY IN PORTFOLIO")}\n`;
+    THE_4_PS.forEach(pt => {
+      const count = allEvidence.filter(e => e.type === pt.id).length;
+      const percent = totalEvidenceCount > 0 ? Math.round((count / totalEvidenceCount) * 100) : 0;
+      plain += `• ${pt.label}: ${count} (${percent}%)\n`;
+    });
+    plain += `Totaal: ${totalEvidenceCount} (100%)\n\n`;
+
+    plain += `4. ${t("SPINNENWEB (4P VERDELING)", "RADAR CHART (4P DISTRIBUTION)")}\n`;
+    plain += `Product: ${proxyCounts.product}, Process: ${proxyCounts.process}, Performance: ${proxyCounts.performance}, Practice: ${proxyCounts.practice}\n`;
+
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        const htmlBlob = new Blob([html], { type: 'text/html' });
+        const textBlob = new Blob([plain], { type: 'text/plain' });
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': htmlBlob,
+            'text/plain': textBlob,
+          })
+        ]);
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(plain);
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = plain;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+      }
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2500);
+    } catch (err) {
+      console.warn("Clipboard write failed, attempting fallback:", err);
+      try {
+        await navigator.clipboard.writeText(plain);
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2500);
+      } catch (e) {
+        alert(t("Kopiëren mislukt. Controleer klembordpermissies.", "Copy failed. Check clipboard permissions."));
+      }
+    }
+  };
 
   const handleExportPDF = async () => {
     const element = document.getElementById('print-container');
@@ -2128,6 +2478,298 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                 })}
               </div>
             )}
+
+            {/* HOOFDSTUK LEESWIJZER / READERS GUIDE */}
+            <div className="mt-10">
+              <h3 className="text-xl font-bold mb-4">{t("Leeswijzer", "Readers guide")}</h3>
+              
+              <div className="bg-white rounded-xl border border-black/5 shadow-sm border-l-4 border-l-[var(--color-accent)] overflow-hidden transition-all">
+                <div 
+                  className="p-4 flex items-center justify-between cursor-pointer hover:bg-black/5 transition-colors"
+                  onClick={() => setIsReadersGuideExpanded(!isReadersGuideExpanded)}
+                >
+                  <div className="flex items-center gap-3 flex-1 pr-4">
+                    <span className="bg-[var(--color-accent)] text-white px-3 py-1 rounded text-sm font-bold shrink-0 flex items-center gap-1.5 shadow-2xs">
+                      <BookOpen className="w-4 h-4" />
+                      {t("Leeswijzer", "Readers guide")}
+                    </span>
+                    <span className="text-xs text-gray-500 font-medium hidden sm:inline">
+                      {t("Overzicht stakeholders, bewijs per LUK, proxy-verdeling & spinnenweb", "Overview of stakeholders, evidence per LO, proxy distribution & radar chart")}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-semibold text-gray-500">
+                      {isReadersGuideExpanded ? t("Inklappen", "Collapse") : t("Uitklappen", "Expand")}
+                    </span>
+                    {isReadersGuideExpanded ? <ChevronUp className="w-5 h-5 opacity-50" /> : <ChevronDown className="w-5 h-5 opacity-50" />}
+                  </div>
+                </div>
+
+                <AnimatePresence>
+                  {isReadersGuideExpanded && (
+                    <motion.div 
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="border-t border-black/5 bg-black/[0.02]"
+                    >
+                      <div className="p-6 space-y-8">
+                        {/* 1. Bovenaan Kopieerknop */}
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3.5 rounded-xl border border-black/5 shadow-xs">
+                          <div className="text-xs text-gray-600">
+                            <strong className="text-gray-800">{t("Kopieer de complete leeswijzer")}</strong>
+                            <span className="text-gray-500"> — {t("inclusief beide tabellen en het spinnenweb")}</span>
+                          </div>
+                          <button 
+                            type="button"
+                            onClick={handleCopyReadersGuide}
+                            className="btn-primary flex items-center gap-2 text-xs !py-2 !px-4 hover:shadow-md cursor-pointer shrink-0 transition-transform active:scale-95"
+                          >
+                            {isCopied ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                                <span>{t("Gekopieerd naar klembord!")}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-4 h-4" />
+                                <span>{t("Kopieer naar klembord")}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        {/* 2. Overzicht van alle stakeholders met unieke kleurcodering */}
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-2">
+                            <Users className="w-4 h-4 text-[var(--color-accent)]" />
+                            {t("Overzicht van alle stakeholders")}
+                          </h4>
+                          {uniqueStakeholdersList.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {uniqueStakeholdersList.map((sh) => {
+                                const col = getStakeholderColor(sh);
+                                return (
+                                  <span 
+                                    key={sh}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border shadow-xs ${col.bg} ${col.text} ${col.border}`}
+                                  >
+                                    <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                                    {t(sh)}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-gray-400 italic bg-white p-3 rounded-lg border border-black/5">
+                              {t("Er zijn nog geen stakeholders gekoppeld.")}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* 3. Tabel 1: LUK-nummers, bewijsmaterialen, stakeholders met kleurcodering */}
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-[var(--color-accent)]" />
+                            {t("Koppeling Leeruitkomsten, Bewijs & Stakeholders")}
+                          </h4>
+                          <div className="overflow-x-auto rounded-xl border border-black/10 bg-white shadow-xs">
+                            <table className="w-full text-left text-sm border-collapse">
+                              <thead>
+                                <tr className="bg-slate-50 border-b border-black/10 text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                  <th className="py-3 px-4 w-20 border-r border-black/5">{t("LUK")}</th>
+                                  <th className="py-3 px-4 border-r border-black/5">{t("Bewijsmaterialen")}</th>
+                                  <th className="py-3 px-4">{t("Stakeholders")}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-black/5">
+                                {table1Rows.map((rowGroup) => {
+                                  if (rowGroup.items.length === 0) {
+                                    return (
+                                      <tr key={rowGroup.loId} className="hover:bg-slate-50/60 transition-colors">
+                                        <td className="py-3 px-4 font-bold text-[var(--color-accent)] border-r border-black/5 align-top">
+                                          <span className="bg-[var(--color-accent)]/10 text-[var(--color-accent)] px-2 py-0.5 rounded text-xs font-bold">
+                                            {rowGroup.loId}
+                                          </span>
+                                        </td>
+                                        <td className="py-3 px-4 text-gray-400 italic text-xs border-r border-black/5">
+                                          {t("Geen bewijsmateriaal gekoppeld")}
+                                        </td>
+                                        <td className="py-3 px-4 text-gray-400 text-xs">-</td>
+                                      </tr>
+                                    );
+                                  }
+
+                                  return rowGroup.items.map((item, iIdx) => {
+                                    const pt = THE_4_PS.find(p => p.id === item.type);
+                                    return (
+                                      <tr key={`${rowGroup.loId}-${iIdx}`} className="hover:bg-slate-50/60 transition-colors">
+                                        {iIdx === 0 && (
+                                          <td 
+                                            rowSpan={rowGroup.items.length} 
+                                            className="py-3 px-4 font-bold text-[var(--color-accent)] border-r border-black/5 align-top bg-slate-50/30"
+                                          >
+                                            <span className="bg-[var(--color-accent)] text-white px-2 py-0.5 rounded text-xs font-extrabold shadow-2xs">
+                                              {rowGroup.loId}
+                                            </span>
+                                          </td>
+                                        )}
+                                        <td className="py-3 px-4 border-r border-black/5 align-middle">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="font-semibold text-gray-900">{t(item.name)}</span>
+                                            {pt && (
+                                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${pt.colorClass}`}>
+                                                {pt.label}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </td>
+                                        <td className="py-3 px-4 align-middle">
+                                          {item.stakeholders.length > 0 ? (
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {item.stakeholders.map((sh, sIdx) => {
+                                                const color = getStakeholderColor(sh);
+                                                return (
+                                                  <span 
+                                                    key={sIdx}
+                                                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${color.bg} ${color.text} ${color.border}`}
+                                                  >
+                                                    <span className={`w-1.5 h-1.5 rounded-full ${color.dot}`} />
+                                                    {t(sh)}
+                                                  </span>
+                                                );
+                                              })}
+                                            </div>
+                                          ) : (
+                                            <span className="text-gray-400 italic text-xs">{t("Geen stakeholders gekoppeld")}</span>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  });
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        {/* 4. Tabel 2: Percentage per proxy in het portfolio */}
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-2">
+                            <PieChart className="w-4 h-4 text-[var(--color-accent)]" />
+                            {t("Percentage per Proxy in Portfolio")}
+                          </h4>
+                          <div className="overflow-x-auto rounded-xl border border-black/10 bg-white shadow-xs">
+                            <table className="w-full text-left text-sm border-collapse">
+                              <thead>
+                                <tr className="bg-slate-50 border-b border-black/10 text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                  <th className="py-3 px-4 border-r border-black/5">{t("Proxy")}</th>
+                                  <th className="py-3 px-4 border-r border-black/5 text-right w-36">{t("Aantal bewijsstukken")}</th>
+                                  <th className="py-3 px-4 border-r border-black/5 text-right w-32">{t("Percentage")}</th>
+                                  <th className="py-3 px-4 w-48 hidden sm:table-cell">{t("Verdeling")}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-black/5">
+                                {THE_4_PS.map(pt => {
+                                  const count = allEvidence.filter(e => e.type === pt.id).length;
+                                  const totalCount = allEvidence.length;
+                                  const percent = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
+                                  const Icon = pt.icon;
+                                  return (
+                                    <tr key={pt.id} className="hover:bg-slate-50/60 transition-colors">
+                                      <td className="py-3 px-4 border-r border-black/5 font-medium">
+                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${pt.colorClass}`}>
+                                          <Icon className="w-3.5 h-3.5" />
+                                          {pt.label}
+                                        </span>
+                                      </td>
+                                      <td className="py-3 px-4 border-r border-black/5 text-right font-bold text-gray-800">
+                                        {count}
+                                      </td>
+                                      <td className="py-3 px-4 border-r border-black/5 text-right font-extrabold text-[var(--color-accent)]">
+                                        {percent}%
+                                      </td>
+                                      <td className="py-3 px-4 hidden sm:table-cell align-middle">
+                                        <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                                          <div 
+                                            className="h-2.5 rounded-full bg-[var(--color-accent)] transition-all duration-300"
+                                            style={{ width: `${percent}%` }}
+                                          />
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                              <tfoot>
+                                <tr className="bg-slate-50 border-t-2 border-black/10 font-bold text-gray-900">
+                                  <td className="py-3 px-4 border-r border-black/5">{t("Totaal")}</td>
+                                  <td className="py-3 px-4 border-r border-black/5 text-right">{allEvidence.length}</td>
+                                  <td className="py-3 px-4 border-r border-black/5 text-right text-[var(--color-accent)]">100%</td>
+                                  <td className="py-3 px-4 hidden sm:table-cell"></td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        </div>
+
+                        {/* 5. Het spinnenweb als afbeelding */}
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-2">
+                            <Target className="w-4 h-4 text-[var(--color-accent)]" />
+                            {t("Spinnenweb (4P Verdeling)")}
+                          </h4>
+                          <div className="bg-white p-6 rounded-xl border border-black/10 flex flex-col items-center justify-center shadow-xs">
+                            {radarImageUrl ? (
+                              <div className="flex flex-col items-center">
+                                <img 
+                                  src={radarImageUrl} 
+                                  alt="4P Spinnenweb" 
+                                  className="max-w-[360px] w-full h-auto object-contain rounded-lg border border-slate-200 shadow-xs"
+                                />
+                                <p className="text-[11px] text-gray-400 mt-2 italic">
+                                  {t("Afbeelding van 4P-spinnenweb (wordt meegekopieerd)")}
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="py-10 text-gray-400 text-xs italic">
+                                {t("Spinnenweb wordt geladen...")}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 6. Geheel onderaan Kopieerknop */}
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3.5 rounded-xl border border-black/5 shadow-xs pt-4">
+                          <div className="text-xs text-gray-600">
+                            <strong className="text-gray-800">{t("Kopieer de complete leeswijzer")}</strong>
+                            <span className="text-gray-500"> — {t("inclusief beide tabellen en het spinnenweb")}</span>
+                          </div>
+                          <button 
+                            type="button"
+                            onClick={handleCopyReadersGuide}
+                            className="btn-primary flex items-center gap-2 text-xs !py-2 !px-4 hover:shadow-md cursor-pointer shrink-0 transition-transform active:scale-95"
+                          >
+                            {isCopied ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                                <span>{t("Gekopieerd naar klembord!")}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-4 h-4" />
+                                <span>{t("Kopieer naar klembord")}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
           </div>
         </div>
       </div>
