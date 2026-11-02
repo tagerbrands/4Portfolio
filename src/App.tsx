@@ -1805,28 +1805,32 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
           <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: bold; color: #623165; background-color: #f8fafc;">${rowGroup.loId}</td>
           <td style="border: 1px solid #cbd5e1; padding: 8px 12px; color: #94a3b8; font-style: italic;">${t("Geen bewijsmateriaal gekoppeld")}</td>
           <td style="border: 1px solid #cbd5e1; padding: 8px 12px; color: #94a3b8;">-</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; color: #94a3b8;">-</td>
         </tr>`;
       }
       return rowGroup.items.map((item, idx) => {
         const shHtml = item.stakeholders.length > 0 
-          ? item.stakeholders.map(sh => {
+          ? item.stakeholders.map((sh, sIdx, sArr) => {
               const col = getStakeholderColor(sh);
-              return `<span style="display: inline-block; background-color: ${col.hexBg}; color: ${col.hexText}; border: 1px solid ${col.hexBorder}; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: bold; margin-right: 4px; margin-bottom: 4px;">${t(sh)}</span>`;
+              const comma = sIdx < sArr.length - 1 ? '<span style="color: #000000; font-weight: normal;">, </span>' : '';
+              return `<span style="color: ${col.hexText}; font-weight: bold;">${t(sh)}</span>${comma}`;
             }).join('')
           : `<span style="color: #94a3b8; font-style: italic;">${t("Geen")}</span>`;
 
         const pt = THE_4_PS.find(p => p.id === item.type);
-        const ptTag = pt ? ` <span style="font-size: 10px; color: #64748b; font-weight: bold;">(${pt.label})</span>` : '';
+        const ptLabel = pt ? pt.label : item.type;
 
         if (idx === 0) {
           return `<tr>
             <td rowspan="${rowGroup.items.length}" style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: bold; color: #623165; vertical-align: top; background-color: #f8fafc;">${rowGroup.loId}</td>
-            <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}${ptTag}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 600; color: #334155;">${ptLabel}</td>
             <td style="border: 1px solid #cbd5e1; padding: 8px 12px;">${shHtml}</td>
           </tr>`;
         }
         return `<tr>
-          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}${ptTag}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 500;">${t(item.name)}</td>
+          <td style="border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 600; color: #334155;">${ptLabel}</td>
           <td style="border: 1px solid #cbd5e1; padding: 8px 12px;">${shHtml}</td>
         </tr>`;
       }).join('');
@@ -1843,31 +1847,35 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
       </tr>`;
     }).join('');
 
-    // 3. Build Stakeholders HTML
+    // 3. Build Stakeholders HTML (font color with comma separator)
     const stakeholdersHtml = uniqueStakeholdersList.length > 0
-      ? uniqueStakeholdersList.map(sh => {
+      ? uniqueStakeholdersList.map((sh, idx, arr) => {
           const col = getStakeholderColor(sh);
-          return `<span style="display: inline-block; background-color: ${col.hexBg}; color: ${col.hexText}; border: 1px solid ${col.hexBorder}; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: bold; margin-right: 6px; margin-bottom: 6px;">${t(sh)}</span>`;
+          const comma = idx < arr.length - 1 ? '<span style="color: #000000; font-weight: normal;">, </span>' : '';
+          return `<span style="color: ${col.hexText}; font-weight: bold;">${t(sh)}</span>${comma}`;
         }).join('')
       : `<span style="color: #94a3b8; font-style: italic;">${t("Geen stakeholders gekoppeld.")}</span>`;
 
-    // 4. Complete HTML
+    // 4. Complete HTML with enter (<br/><br/>) between chapters
     const html = `
       <div style="font-family: Arial, -apple-system, sans-serif; color: #1e293b; max-width: 800px; padding: 16px; background-color: #ffffff;">
         <h2 style="color: #623165; margin-bottom: 6px; font-size: 20px;">${t("Leeswijzer", "Readers guide")} — ${evlName || t("Portfolio")}</h2>
         
-        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">1. ${t("Overzicht van alle stakeholders")}</h3>
-        <div style="margin-bottom: 24px;">
+        <br/><br/>
+        <h3 style="font-size: 15px; color: #334155; margin-top: 0; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">1. ${t("Overzicht van alle stakeholders")}</h3>
+        <div style="margin-bottom: 8px; line-height: 1.6;">
           ${stakeholdersHtml}
         </div>
 
-        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">2. ${t("Koppeling Leeruitkomsten, Bewijs & Stakeholders")}</h3>
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px;">
+        <br/><br/>
+        <h3 style="font-size: 15px; color: #334155; margin-top: 0; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">2. ${t("Koppeling Leeruitkomsten, Bewijs & Stakeholders")}</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px;">
           <thead>
             <tr style="background-color: #f1f5f9; text-align: left;">
-              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 15%;">${t("LUK")}</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 45%;">${t("Bewijsmaterialen")}</th>
-              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 40%;">${t("Stakeholders")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 12%;">${t("LUK")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 40%;">${t("Bewijsmaterialen")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 20%;">${t("Proxy")}</th>
+              <th style="border: 1px solid #cbd5e1; padding: 8px 12px; width: 28%;">${t("Stakeholders")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1875,8 +1883,9 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
           </tbody>
         </table>
 
-        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">3. ${t("Percentage per Proxy in Portfolio")}</h3>
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px;">
+        <br/><br/>
+        <h3 style="font-size: 15px; color: #334155; margin-top: 0; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">3. ${t("Percentage per Proxy in Portfolio")}</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px;">
           <thead>
             <tr style="background-color: #f1f5f9; text-align: left;">
               <th style="border: 1px solid #cbd5e1; padding: 8px 12px;">${t("Proxy")}</th>
@@ -1894,23 +1903,25 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
           </tbody>
         </table>
 
-        <h3 style="font-size: 15px; color: #334155; margin-top: 20px; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">4. ${t("Spinnenweb (4P Verdeling)")}</h3>
+        <br/><br/>
+        <h3 style="font-size: 15px; color: #334155; margin-top: 0; margin-bottom: 8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;">4. ${t("Spinnenweb (4P Verdeling)")}</h3>
         <div style="text-align: center; margin-top: 12px; margin-bottom: 16px;">
           ${radarImageUrl ? `<img src="${radarImageUrl}" width="380" style="display: block; margin: 0 auto; max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 8px;" alt="4P Spinnenweb" />` : ''}
         </div>
       </div>
     `;
 
-    // 5. Plain text
+    // 5. Plain text with enters separating chapters
     let plain = `${t("Leeswijzer", "Readers guide").toUpperCase()} — ${evlName || t("Portfolio")}\n`;
     plain += `${'='.repeat(45)}\n\n`;
 
     plain += `1. ${t("OVERZICHT STAKEHOLDERS", "OVERVIEW OF STAKEHOLDERS")}\n`;
     if (uniqueStakeholdersList.length === 0) {
-      plain += `(${t("Geen stakeholders gekoppeld.")})\n\n`;
+      plain += `(${t("Geen stakeholders gekoppeld.")})\n`;
     } else {
-      plain += uniqueStakeholdersList.map(sh => `• ${t(sh)}`).join('\n') + '\n\n';
+      plain += uniqueStakeholdersList.map(sh => t(sh)).join(', ') + '\n';
     }
+    plain += '\n\n';
 
     plain += `2. ${t("LEERUITKOMSTEN, BEWIJSMATERIALEN & STAKEHOLDERS", "LEARNING OUTCOMES, EVIDENCE & STAKEHOLDERS")}\n`;
     table1Rows.forEach(rowGroup => {
@@ -1919,12 +1930,12 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
       } else {
         rowGroup.items.forEach(item => {
           const pt = THE_4_PS.find(p => p.id === item.type);
-          const shs = item.stakeholders.length > 0 ? item.stakeholders.join(', ') : t("Geen");
-          plain += `[LUK ${rowGroup.loId}] ${t(item.name)} (${pt?.label || item.type}) | Stakeholders: ${shs}\n`;
+          const shs = item.stakeholders.length > 0 ? item.stakeholders.map(s => t(s)).join(', ') : t("Geen");
+          plain += `[LUK ${rowGroup.loId}] ${t(item.name)} | Proxy: ${pt?.label || item.type} | Stakeholders: ${shs}\n`;
         });
       }
     });
-    plain += '\n';
+    plain += '\n\n';
 
     plain += `3. ${t("PERCENTAGE PER PROXY IN PORTFOLIO", "PERCENTAGE PER PROXY IN PORTFOLIO")}\n`;
     THE_4_PS.forEach(pt => {
@@ -1932,7 +1943,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
       const percent = totalEvidenceCount > 0 ? Math.round((count / totalEvidenceCount) * 100) : 0;
       plain += `• ${pt.label}: ${count} (${percent}%)\n`;
     });
-    plain += `Totaal: ${totalEvidenceCount} (100%)\n\n`;
+    plain += `Totaal: ${totalEvidenceCount} (100%)\n\n\n`;
 
     plain += `4. ${t("SPINNENWEB (4P VERDELING)", "RADAR CHART (4P DISTRIBUTION)")}\n`;
     plain += `Product: ${proxyCounts.product}, Process: ${proxyCounts.process}, Performance: ${proxyCounts.performance}, Practice: ${proxyCounts.practice}\n`;
@@ -2515,11 +2526,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                     >
                       <div className="p-6 space-y-8">
                         {/* 1. Bovenaan Kopieerknop */}
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3.5 rounded-xl border border-black/5 shadow-xs">
-                          <div className="text-xs text-gray-600">
-                            <strong className="text-gray-800">{t("Kopieer de complete leeswijzer")}</strong>
-                            <span className="text-gray-500"> — {t("inclusief beide tabellen en het spinnenweb")}</span>
-                          </div>
+                        <div className="flex justify-center bg-white p-3.5 rounded-xl border border-black/5 shadow-xs">
                           <button 
                             type="button"
                             onClick={handleCopyReadersGuide}
@@ -2533,7 +2540,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                             ) : (
                               <>
                                 <Copy className="w-4 h-4" />
-                                <span>{t("Kopieer naar klembord")}</span>
+                                <span>{t("Kopieer leeswijzer naar klembord")}</span>
                               </>
                             )}
                           </button>
@@ -2567,7 +2574,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                           )}
                         </div>
 
-                        {/* 3. Tabel 1: LUK-nummers, bewijsmaterialen, stakeholders met kleurcodering */}
+                        {/* 3. Tabel 1: LUK-nummers, bewijsmaterialen, proxy, stakeholders met kleurcodering */}
                         <div>
                           <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-2">
                             <FileText className="w-4 h-4 text-[var(--color-accent)]" />
@@ -2579,6 +2586,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                                 <tr className="bg-slate-50 border-b border-black/10 text-xs font-bold text-gray-700 uppercase tracking-wider">
                                   <th className="py-3 px-4 w-20 border-r border-black/5">{t("LUK")}</th>
                                   <th className="py-3 px-4 border-r border-black/5">{t("Bewijsmaterialen")}</th>
+                                  <th className="py-3 px-4 w-36 border-r border-black/5">{t("Proxy")}</th>
                                   <th className="py-3 px-4">{t("Stakeholders")}</th>
                                 </tr>
                               </thead>
@@ -2595,6 +2603,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                                         <td className="py-3 px-4 text-gray-400 italic text-xs border-r border-black/5">
                                           {t("Geen bewijsmateriaal gekoppeld")}
                                         </td>
+                                        <td className="py-3 px-4 text-gray-400 text-xs border-r border-black/5">-</td>
                                         <td className="py-3 px-4 text-gray-400 text-xs">-</td>
                                       </tr>
                                     );
@@ -2615,14 +2624,16 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                                           </td>
                                         )}
                                         <td className="py-3 px-4 border-r border-black/5 align-middle">
-                                          <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="font-semibold text-gray-900">{t(item.name)}</span>
-                                            {pt && (
-                                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${pt.colorClass}`}>
-                                                {pt.label}
-                                              </span>
-                                            )}
-                                          </div>
+                                          <span className="font-semibold text-gray-900">{t(item.name)}</span>
+                                        </td>
+                                        <td className="py-3 px-4 border-r border-black/5 align-middle">
+                                          {pt ? (
+                                            <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${pt.colorClass}`}>
+                                              {pt.label}
+                                            </span>
+                                          ) : (
+                                            <span className="text-gray-400 text-xs">-</span>
+                                          )}
                                         </td>
                                         <td className="py-3 px-4 align-middle">
                                           {item.stakeholders.length > 0 ? (
@@ -2740,11 +2751,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                         </div>
 
                         {/* 6. Geheel onderaan Kopieerknop */}
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3.5 rounded-xl border border-black/5 shadow-xs pt-4">
-                          <div className="text-xs text-gray-600">
-                            <strong className="text-gray-800">{t("Kopieer de complete leeswijzer")}</strong>
-                            <span className="text-gray-500"> — {t("inclusief beide tabellen en het spinnenweb")}</span>
-                          </div>
+                        <div className="flex justify-center bg-white p-3.5 rounded-xl border border-black/5 shadow-xs">
                           <button 
                             type="button"
                             onClick={handleCopyReadersGuide}
@@ -2758,7 +2765,7 @@ function TotalPortfolio({ portfolio, learningOutcomes, evlName, onBack, onEditLO
                             ) : (
                               <>
                                 <Copy className="w-4 h-4" />
-                                <span>{t("Kopieer naar klembord")}</span>
+                                <span>{t("Kopieer leeswijzer naar klembord")}</span>
                               </>
                             )}
                           </button>
